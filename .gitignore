@@ -1,0 +1,12 @@
+.idea/
+.vscode/
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.csr
+*.srl
+*.p12
+*.jks
+*.tgz
