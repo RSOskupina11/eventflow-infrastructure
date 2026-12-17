@@ -1,0 +1,125 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: eventflow-jwt
+  namespace: eventflow
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: user-protected-route
+  jwt:
+    providers:
+      - name: eventflow
+        issuer: "https://auth.eventflow.example"
+        audiences:
+          - "eventflow-api"
+        remoteJWKS:
+          uri: "http://user-service.eventflow.svc.cluster.local:8081/.well-known/jwks.json"
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: profile-read
+        action: Allow
+        operation:
+          methods: [GET]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["profile:read"]
+      - name: profile-write
+        action: Allow
+        operation:
+          methods: [PATCH]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["profile:write"]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: event-authorization
+  namespace: eventflow
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: event-route
+  jwt:
+    providers:
+      - name: eventflow
+        issuer: "https://auth.eventflow.example"
+        audiences:
+          - "eventflow-api"
+        remoteJWKS:
+          uri: "http://user-service.eventflow.svc.cluster.local:8081/.well-known/jwks.json"
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: events-read
+        action: Allow
+        operation:
+          methods: [GET]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["events:read"]
+      - name: events-write
+        action: Allow
+        operation:
+          methods: [POST, PUT, PATCH, DELETE]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["events:write"]
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: guest-authorization
+  namespace: eventflow
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: guest-route
+  jwt:
+    providers:
+      - name: eventflow
+        issuer: "https://auth.eventflow.example"
+        audiences:
+          - "eventflow-api"
+        remoteJWKS:
+          uri: "http://user-service.eventflow.svc.cluster.local:8081/.well-known/jwks.json"
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: guests-read
+        action: Allow
+        operation:
+          methods: [GET]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["guests:read"]
+      - name: guests-write
+        action: Allow
+        operation:
+          methods: [POST, PATCH, DELETE]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["guests:write"]
