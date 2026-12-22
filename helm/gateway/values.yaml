@@ -12,7 +12,7 @@ proxy:
       memory: 256Mi
 
 jwt:
-  issuer: "https://auth.eventflow.example"
+  issuer: "https://auth.dev.eventflow.example"
   audience: "eventflow-api"
   jwksUri: ""
 
