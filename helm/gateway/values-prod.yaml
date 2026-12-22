@@ -1,6 +1,5 @@
 proxy:
-  replicas: 1
-  serviceType: ClusterIP
+  serviceType: LoadBalancer
 
 jwt:
   issuer: "https://auth.eventflow.example"
@@ -14,5 +13,4 @@ routes:
     enabled: true
 
 tls:
-  enabled: true
-  hostname: "eventflow-rso11.denmarkeast.cloudapp.azure.com"
+  issuerType: letsencrypt

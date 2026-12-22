@@ -181,7 +181,7 @@ jobs:
             --for=condition=Ready \
             certificate/eventflow-gateway-tls \
             --namespace "$TARGET_NAMESPACE" \
-            --timeout=300s
+            --timeout=900s
 
       - name: Verify Gateway
         run: |
