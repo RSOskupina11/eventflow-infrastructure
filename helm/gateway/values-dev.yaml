@@ -3,6 +3,7 @@ proxy:
   serviceType: ClusterIP
 
 jwt:
+  issuer: "https://auth.dev.eventflow.example"
   jwksUri: "http://user-service.eventflow.svc.cluster.local:8081/.well-known/jwks.json"
 
 routes:

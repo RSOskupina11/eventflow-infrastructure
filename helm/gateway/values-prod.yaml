@@ -8,7 +8,7 @@ jwt:
 
 routes:
   event:
-    enabled: false
+    enabled: true
 
   guest:
-    enabled: false
+    enabled: true
