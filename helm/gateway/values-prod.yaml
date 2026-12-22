@@ -1,5 +1,11 @@
 proxy:
+  replicas: 1
   serviceType: LoadBalancer
+  externalTrafficPolicy: Local
+
+  serviceAnnotations:
+    service.beta.kubernetes.io/azure-dns-label-name: "eventflow-rso11"
+    service.beta.kubernetes.io/azure-load-balancer-internal: "false"
 
 jwt:
   issuer: "https://auth.eventflow.example"
@@ -13,4 +19,6 @@ routes:
     enabled: true
 
 tls:
+  enabled: true
+  hostname: "eventflow-rso11.denmarkeast.cloudapp.azure.com"
   issuerType: letsencrypt

@@ -34,3 +34,8 @@ tls:
   enabled: false
   hostname: ""
   secretName: eventflow-gateway-tls
+  issuerType: selfSigned
+
+  acme:
+    server: "https://acme-v02.api.letsencrypt.org/directory"
+    email: ""

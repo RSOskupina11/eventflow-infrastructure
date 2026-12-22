@@ -1,12 +1,38 @@
-
 {{- if .Values.tls.enabled }}
+{{- $issuerType := .Values.tls.issuerType }}
+{{- $issuerName := "eventflow-selfsigned" }}
+{{- if eq $issuerType "letsencrypt" }}
+{{- $issuerName = "eventflow-letsencrypt" }}
+{{- else if ne $issuerType "selfSigned" }}
+{{- fail "Unsupported TLS issuerType" }}
+{{- end }}
 apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
-  name: eventflow-selfsigned
+  name: {{ $issuerName }}
   namespace: {{ .Release.Namespace }}
 spec:
+  {{- if eq $issuerType "letsencrypt" }}
+  acme:
+    server: {{ .Values.tls.acme.server | quote }}
+    {{- if .Values.tls.acme.email }}
+    email: {{ .Values.tls.acme.email | quote }}
+    {{- end }}
+    privateKeySecretRef:
+      name: eventflow-letsencrypt-account
+    solvers:
+      - http01:
+          gatewayHTTPRoute:
+            serviceType: ClusterIP
+            parentRefs:
+              - group: gateway.networking.k8s.io
+                kind: Gateway
+                name: eventflow-gateway
+                namespace: {{ .Release.Namespace }}
+                sectionName: http
+  {{- else }}
   selfSigned: {}
+  {{- end }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -23,7 +49,7 @@ spec:
     size: 2048
     rotationPolicy: Always
   issuerRef:
-    name: eventflow-selfsigned
+    name: {{ $issuerName }}
     kind: Issuer
     group: cert-manager.io
 {{- end }}
