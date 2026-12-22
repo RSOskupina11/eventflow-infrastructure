@@ -1,0 +1,41 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: eventflow-jwt
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: user-protected-route
+  jwt:
+    providers:
+      - name: eventflow
+        issuer: {{ .Values.jwt.issuer | quote }}
+        audiences:
+          - {{ .Values.jwt.audience | quote }}
+        remoteJWKS:
+          uri: {{ .Values.jwt.jwksUri | quote }}
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: profile-read
+        action: Allow
+        operation:
+          methods: [GET]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["profile:read"]
+      - name: profile-write
+        action: Allow
+        operation:
+          methods: [PATCH]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["profile:write"]

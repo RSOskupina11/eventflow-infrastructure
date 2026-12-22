@@ -1,0 +1,38 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: user-public-route
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: eventflow-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/auth/login
+        - path:
+            type: Exact
+            value: /api/auth/register
+      backendRefs:
+        - name: user-service
+          port: 8081
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: user-protected-route
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - name: eventflow-gateway
+      sectionName: http
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /api/users/me
+      backendRefs:
+        - name: user-service
+          port: 8081

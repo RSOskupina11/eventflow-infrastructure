@@ -1,0 +1,201 @@
+
+name: Gateway CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+
+  push:
+    branches: [main]
+
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Deploy to production
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v4.3.0
+  KUBECTL_VERSION: v1.35.8
+
+jobs:
+  validate:
+    name: Validate Helm charts
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Validate shared chart
+        run: |
+          helm lint helm/gateway-shared
+
+          helm template eventflow-gateway-shared helm/gateway-shared \
+            --namespace envoy-gateway-system
+
+      - name: Validate development chart
+        run: |
+          helm lint helm/gateway \
+            -f helm/gateway/values-dev.yaml
+
+          helm template eventflow-gateway helm/gateway \
+            --namespace eventflow \
+            -f helm/gateway/values-dev.yaml
+
+      - name: Validate production chart
+        run: |
+          helm lint helm/gateway \
+            -f helm/gateway/values-prod.yaml
+
+          helm template eventflow-gateway helm/gateway \
+            --namespace eventflow-prod \
+            -f helm/gateway/values-prod.yaml
+
+  deploy:
+    name: Deploy Gateway
+    needs: validate
+    runs-on: ubuntu-latest
+
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (
+        github.event_name == 'push' ||
+        (
+          github.event_name == 'workflow_dispatch' &&
+          inputs.confirm_production == true
+        )
+      )
+
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+
+    concurrency:
+      group: eventflow-gateway-cluster
+      cancel-in-progress: false
+
+    env:
+      TARGET_ENV: ${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+      TARGET_NAMESPACE: ${{ github.event_name == 'workflow_dispatch' && 'eventflow-prod' || 'eventflow' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify development deployment
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          COUNT=$(gh api --method GET \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/gateway-ci-cd.yaml/runs" \
+            -f branch=main \
+            -f event=push \
+            -f head_sha="$GITHUB_SHA" \
+            -f status=success \
+            --jq '.total_count')
+
+          if [ "$COUNT" -eq 0 ]; then
+            echo "This commit has not been successfully deployed to dev."
+            exit 1
+          fi
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ env.KUBECTL_VERSION }}
+
+      - name: Azure login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Connect to AKS
+        run: |
+          az aks get-credentials \
+            --resource-group "${{ secrets.AKS_RESOURCE_GROUP }}" \
+            --name "${{ secrets.AKS_CLUSTER_NAME }}" \
+            --overwrite-existing
+
+          kubectl get nodes
+
+      - name: Validate shared resources
+        if: github.event_name == 'push'
+        run: |
+          helm template eventflow-gateway-shared helm/gateway-shared \
+            --namespace envoy-gateway-system \
+            | kubectl apply --dry-run=server -f -
+
+      - name: Validate environment resources
+        run: |
+          helm template eventflow-gateway helm/gateway \
+            --namespace "$TARGET_NAMESPACE" \
+            -f "helm/gateway/values-${TARGET_ENV}.yaml" \
+            | kubectl apply --dry-run=server -f -
+
+      - name: Deploy shared GatewayClass
+        if: github.event_name == 'push'
+        run: |
+          helm upgrade --install eventflow-gateway-shared helm/gateway-shared \
+            --namespace envoy-gateway-system \
+            --history-max 10
+
+      - name: Verify GatewayClass
+        run: |
+          kubectl wait \
+            --for=condition=Accepted \
+            gatewayclass/eventflow-envoy \
+            --timeout=120s
+
+      - name: Deploy Gateway
+        run: |
+          helm upgrade --install eventflow-gateway helm/gateway \
+            --namespace "$TARGET_NAMESPACE" \
+            -f "helm/gateway/values-${TARGET_ENV}.yaml" \
+            --history-max 10
+
+      - name: Verify Gateway
+        run: |
+          kubectl wait \
+            --for=condition=Programmed \
+            gateway/eventflow-gateway \
+            --namespace "$TARGET_NAMESPACE" \
+            --timeout=180s
+
+          kubectl wait \
+            --for=jsonpath='{.status.parents[0].conditions[?(@.type=="Accepted")].status}'=True \
+            httproute --all \
+            --namespace "$TARGET_NAMESPACE" \
+            --timeout=120s
+
+          kubectl wait \
+            --for=jsonpath='{.status.parents[0].conditions[?(@.type=="ResolvedRefs")].status}'=True \
+            httproute --all \
+            --namespace "$TARGET_NAMESPACE" \
+            --timeout=120s
+
+          kubectl get gateway,envoyproxy,httproute,securitypolicy,backendtrafficpolicy \
+            --namespace "$TARGET_NAMESPACE"
+
+          helm list --namespace "$TARGET_NAMESPACE"

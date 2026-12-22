@@ -1,0 +1,13 @@
+proxy:
+  replicas: 1
+  serviceType: ClusterIP
+
+jwt:
+  jwksUri: "http://user-service.eventflow-prod.svc.cluster.local:8081/.well-known/jwks.json"
+
+routes:
+  event:
+    enabled: false
+
+  guest:
+    enabled: false

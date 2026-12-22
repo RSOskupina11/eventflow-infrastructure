@@ -1,0 +1,24 @@
+proxy:
+  replicas: 1
+
+  serviceType: ClusterIP
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+jwt:
+  issuer: "https://auth.eventflow.example"
+  audience: "eventflow-api"
+  jwksUri: ""
+
+routes:
+  event:
+    enabled: false
+
+  guest:
+    enabled: false
