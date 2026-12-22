@@ -7,7 +7,7 @@ metadata:
 spec:
   parentRefs:
     - name: eventflow-gateway
-      sectionName: http
+      sectionName: {{ ternary "https" "http" .Values.tls.enabled }}
   rules:
     - matches:
         - path:

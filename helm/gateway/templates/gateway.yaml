@@ -1,3 +1,4 @@
+
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -14,6 +15,25 @@ spec:
     - name: http
       protocol: HTTP
       port: 80
+      {{- if .Values.tls.enabled }}
+      hostname: {{ .Values.tls.hostname | quote }}
+      {{- end }}
       allowedRoutes:
         namespaces:
           from: Same
+
+    {{- if .Values.tls.enabled }}
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: {{ .Values.tls.hostname | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: {{ .Values.tls.secretName }}
+      allowedRoutes:
+        namespaces:
+          from: Same
+    {{- end }}

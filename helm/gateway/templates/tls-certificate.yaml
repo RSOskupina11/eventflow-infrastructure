@@ -1,0 +1,29 @@
+
+{{- if .Values.tls.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: eventflow-selfsigned
+  namespace: {{ .Release.Namespace }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.tls.secretName }}
+  namespace: {{ .Release.Namespace }}
+spec:
+  secretName: {{ .Values.tls.secretName }}
+  commonName: {{ .Values.tls.hostname | quote }}
+  dnsNames:
+    - {{ .Values.tls.hostname | quote }}
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always
+  issuerRef:
+    name: eventflow-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+{{- end }}

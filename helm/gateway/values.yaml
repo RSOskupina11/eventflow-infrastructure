@@ -29,3 +29,8 @@ rateLimit:
   profile: 120
   events: 120
   guests: 120
+
+tls:
+  enabled: false
+  hostname: ""
+  secretName: eventflow-gateway-tls

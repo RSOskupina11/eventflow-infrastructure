@@ -12,3 +12,7 @@ routes:
 
   guest:
     enabled: true
+
+tls:
+  enabled: true
+  hostname: "eventflow-rso11.denmarkeast.cloudapp.azure.com"
