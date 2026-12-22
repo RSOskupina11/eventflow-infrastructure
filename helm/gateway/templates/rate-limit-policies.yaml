@@ -1,0 +1,39 @@
+
+{{- if .Values.rateLimit.enabled }}
+{{- $namespace := .Release.Namespace }}
+
+{{- $policies := list
+  (dict "name" "user-public-rate-limit" "route" "user-public-route" "enabled" true "requests" .Values.rateLimit.authentication)
+  (dict "name" "user-protected-rate-limit" "route" "user-protected-route" "enabled" true "requests" .Values.rateLimit.profile)
+  (dict "name" "event-rate-limit" "route" "event-route" "enabled" .Values.routes.event.enabled "requests" .Values.rateLimit.events)
+  (dict "name" "guest-rate-limit" "route" "guest-route" "enabled" .Values.routes.guest.enabled "requests" .Values.rateLimit.guests)
+}}
+
+{{- range $policy := $policies }}
+{{- if $policy.enabled }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: {{ $policy.name }}
+  namespace: {{ $namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: {{ $policy.route }}
+  rateLimit:
+    local:
+      rules:
+        {{- range $cidr := list "0.0.0.0/0" "::/0" }}
+        - clientSelectors:
+            - sourceCIDR:
+                type: Distinct
+                value: {{ $cidr | quote }}
+          limit:
+            requests: {{ $policy.requests }}
+            unit: Minute
+        {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

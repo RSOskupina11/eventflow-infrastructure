@@ -22,3 +22,10 @@ routes:
 
   guest:
     enabled: false
+
+rateLimit:
+  enabled: true
+  authentication: 20
+  profile: 120
+  events: 120
+  guests: 120
