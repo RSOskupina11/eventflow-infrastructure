@@ -1,9 +1,0 @@
-apiVersion: v1
-kind: ConfigMap
-
-metadata:
-  name: user-service-dynamic
-  namespace: eventflow-prod
-
-data:
-  app.registration.enabled: "true"

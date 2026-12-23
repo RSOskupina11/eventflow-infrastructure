@@ -1,0 +1,35 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ${JOB}
+spec:
+  ttlSecondsAfterFinished: 600
+  activeDeadlineSeconds: 150
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: sync
+          image: python:3.13.9-alpine
+          command: ["python", "-B", "/input/sync.py", "${TARGET_ENV}", "/input", "--apply"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { cpu: 200m, memory: 96Mi }
+          volumeMounts:
+            - { name: input, mountPath: /input, readOnly: true }
+            - { name: auth, mountPath: /auth, readOnly: true }
+      volumes:
+        - name: input
+          configMap: { name: ${JOB} }
+        - name: auth
+          secret: { secretName: etcd-sync-${TARGET_ENV} }

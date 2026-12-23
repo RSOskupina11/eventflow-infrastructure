@@ -6,6 +6,10 @@ on:
     branches:
       - dev
       - main
+    paths:
+      - helm/gateway/**
+      - helm/gateway-shared/**
+      - .github/workflows/gateway-ci-cd.yaml
 
   workflow_dispatch:
     inputs:
@@ -94,24 +98,31 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Verify development deployment
         if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          COUNT=$(gh api --method GET \
+          # Compare the exact inputs of successful main push runs, including workflow code.
+          gh api --paginate --method GET \
             "repos/$GITHUB_REPOSITORY/actions/workflows/gateway-ci-cd.yaml/runs" \
-            -f branch=main \
-            -f event=push \
-            -f head_sha="$GITHUB_SHA" \
-            -f status=success \
-            --jq '.total_count')
-
-          if [ "$COUNT" -eq 0 ]; then
-            echo "This commit has not been successfully deployed to dev."
-            exit 1
-          fi
+            -f branch=main -f event=push -f status=success -f per_page=100 \
+            --jq '.workflow_runs[] | [.head_sha, .id] | @tsv' > "$RUNNER_TEMP/gateway-runs"
+          while read -r sha run; do
+            git merge-base --is-ancestor "$sha" "$GITHUB_SHA" || continue
+            git diff --quiet "$sha" "$GITHUB_SHA" -- helm/gateway helm/gateway-shared \
+              .github/workflows/gateway-ci-cd.yaml || continue
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" \
+              --jq '.jobs[] | select(.name == "Deploy Gateway") | .conclusion' | grep -qx success; then
+              echo "Identical Gateway inputs deployed in run $run"
+              exit 0
+            fi
+          done < "$RUNNER_TEMP/gateway-runs"
+          echo "No successful development deployment of these Gateway inputs."
+          exit 1
 
       - name: Setup Helm
         uses: azure/setup-helm@v5

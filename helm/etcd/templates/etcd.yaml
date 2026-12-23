@@ -1,0 +1,82 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: etcd
+spec:
+  type: ClusterIP
+  selector: { app: eventflow-etcd }
+  ports:
+    - { name: client, port: 2379, targetPort: client }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: etcd
+spec:
+  serviceName: etcd
+  replicas: 1
+  selector:
+    matchLabels: { app: eventflow-etcd }
+  template:
+    metadata:
+      labels: { app: eventflow-etcd }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: etcd
+          image: gcr.io/etcd-development/etcd:v{{ .Chart.AppVersion }}
+          command: ["/usr/local/bin/etcd"]
+          args:
+            - --name=eventflow
+            - --data-dir=/data/member-data
+            - --listen-client-urls=https://{{ ternary "127.0.0.1" "0.0.0.0" .Values.bootstrap }}:2379
+            - --advertise-client-urls=https://etcd.eventflow-config.svc.cluster.local:2379
+            - --cert-file=/tls/tls.crt
+            - --key-file=/tls/tls.key
+            - --listen-peer-urls=http://127.0.0.1:2380
+            - --initial-advertise-peer-urls=http://127.0.0.1:2380
+            - --initial-cluster=eventflow=http://127.0.0.1:2380
+            - --listen-metrics-urls=http://0.0.0.0:2381
+            - --auto-compaction-retention=1h
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          ports:
+            - { name: client, containerPort: 2379 }
+            - { name: metrics, containerPort: 2381 }
+          startupProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            timeoutSeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /livez, port: metrics }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tls, mountPath: /tls, readOnly: true }
+      volumes:
+        - name: tls
+          secret:
+            secretName: etcd-server
+            defaultMode: 0440
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        storageClassName: {{ .Values.storageClass | quote }}
+        resources:
+          requests:
+            storage: {{ .Values.size | quote }}

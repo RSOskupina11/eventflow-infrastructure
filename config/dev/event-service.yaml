@@ -1,0 +1,4 @@
+app.events.creation-enabled: "true"
+app.events.max-events-per-organizer: "50"
+app.events.default-page-size: "20"
+app.events.max-page-size: "100"

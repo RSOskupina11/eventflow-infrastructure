@@ -1,0 +1,6 @@
+apiVersion: v2
+name: etcd
+description: Single-member EventFlow application configuration store
+type: application
+version: 0.1.0
+appVersion: "3.6.5"

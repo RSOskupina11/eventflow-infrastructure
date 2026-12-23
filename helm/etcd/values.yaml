@@ -1,0 +1,7 @@
+# Keep client traffic on loopback until authentication has been enabled.
+bootstrap: true
+storageClass: managed-csi
+size: 4Gi
+resources:
+  requests: { cpu: 100m, memory: 256Mi }
+  limits: { cpu: "1", memory: 512Mi }

@@ -1,0 +1,67 @@
+name: etcd configuration
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - config/**
+      - platform/etcd/**
+      - helm/etcd/**
+      - .github/workflows/etcd-config-ci-cd.yaml
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: Synchronize production configuration
+        type: boolean
+        default: false
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.0
+      - run: |
+          python3 -B platform/etcd/test_sync.py
+          python3 platform/etcd/sync.py dev config/dev
+          python3 platform/etcd/sync.py prod config/prod
+          helm lint helm/etcd
+          helm template etcd helm/etcd --namespace eventflow-config
+          helm template etcd helm/etcd --namespace eventflow-config --set bootstrap=false
+
+  sync:
+    needs: validate
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.confirm_production == true)
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: etcd-sync-${{ github.event_name }}
+      cancel-in-progress: false
+    env:
+      TARGET_ENV: ${{ github.event_name == 'workflow_dispatch' && 'prod' || 'dev' }}
+      JOB: etcd-sync-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.35.8
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Synchronize inside AKS
+        run: |
+          az aks get-credentials --resource-group "${{ secrets.AKS_RESOURCE_GROUP }}" \
+            --name "${{ secrets.AKS_CLUSTER_NAME }}" --overwrite-existing
+          git fetch origin main
+          git diff --exit-code "$GITHUB_SHA" FETCH_HEAD -- config/"$TARGET_ENV" platform/etcd .github/workflows/etcd-config-ci-cd.yaml
+          bash platform/etcd/run-job.sh "$TARGET_ENV" "$JOB"
