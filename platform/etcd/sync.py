@@ -17,6 +17,10 @@ SCHEMA = {
         "app.events.default-page-size": (1, 100),
         "app.events.max-page-size": (1, 500),
     },
+    "invitation": {
+        "app.invitations.sending-enabled": None,
+        "app.invitations.max-batch-size": (1, 100),
+    },
     "guest": {
         "app.guests.max-guests-per-event": (1, 50000),
         "app.guests.csv-import-enabled": None,
@@ -28,7 +32,7 @@ SCHEMA = {
 }
 
 # To retire a key remove it from SCHEMA and both files and explicitly list it here.
-RETIRED = {"user": (), "event": (), "guest": ()}
+RETIRED = {"user": (), "event": (), "guest": (), "invitation": ()}
 
 
 def validate(directory):

@@ -3,7 +3,7 @@
 set -euo pipefail
 secrets="${1:?absolute path to protected provisioning directory}"
 [[ "$secrets" == /* ]]
-for account in root {sync,user,event,guest}-{dev,prod}; do
+for account in root {sync,user,event,guest,invitation}-{dev,prod}; do
   [[ -s "$secrets/$account" ]] || { echo "Missing file for $account"; exit 1; }
 done
 
@@ -20,7 +20,7 @@ add_account() {
 add_account root
 local_etcd user grant-role root root
 for env in dev prod; do
-  for account in sync user event guest; do
+  for account in sync user event guest invitation; do
     identity="$account-$env"
     add_account "$identity"
     local_etcd role add "$identity"

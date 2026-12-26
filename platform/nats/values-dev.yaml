@@ -1,0 +1,37 @@
+natsBox:
+  enabled: false
+config:
+  cluster:
+    enabled: false
+  nats:
+    tls:
+      enabled: true
+      secretName: nats-tls
+  jetstream:
+    enabled: true
+    fileStore:
+      enabled: true
+      pvc:
+        enabled: true
+        size: 2Gi
+        storageClassName: managed-csi
+  merge:
+    authorization:
+      user: << $NATS_USER >>
+      password: << $NATS_PASSWORD >>
+container:
+  env:
+    NATS_USER:
+      valueFrom:
+        secretKeyRef: { name: nats-auth, key: NATS_USER }
+    NATS_PASSWORD:
+      valueFrom:
+        secretKeyRef: { name: nats-auth, key: NATS_PASSWORD }
+  merge:
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { cpu: 500m, memory: 384Mi }
+service:
+  merge:
+    spec:
+      type: ClusterIP

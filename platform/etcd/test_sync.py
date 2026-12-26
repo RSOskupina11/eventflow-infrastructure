@@ -43,6 +43,18 @@ class SyncTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 sync.validate(self.directory)
 
+    def test_invitation_defaults_and_bounds(self):
+        self.assertEqual(self.configs["invitation"], {
+            "app.invitations.sending-enabled": "false",
+            "app.invitations.max-batch-size": "50",
+        })
+        path = self.directory / "invitation-service.yaml"
+        original = path.read_text()
+        for size in ["0", "101"]:
+            path.write_text(original.replace('"50"', f'"{size}"'))
+            with self.assertRaises(ValueError):
+                sync.validate(self.directory)
+
     def test_quota_bounds(self):
         path = self.directory / "guest-service.yaml"
         path.write_text(path.read_text().replace('"500"', '"50001"', 1))

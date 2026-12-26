@@ -1,0 +1,2 @@
+app.invitations.sending-enabled: "false"
+app.invitations.max-batch-size: "50"
