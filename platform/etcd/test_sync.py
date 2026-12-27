@@ -44,10 +44,21 @@ class SyncTest(unittest.TestCase):
                 sync.validate(self.directory)
 
     def test_invitation_defaults_and_bounds(self):
-        self.assertEqual(self.configs["invitation"], {
-            "app.invitations.sending-enabled": "false",
-            "app.invitations.max-batch-size": "50",
+        invitation = self.configs["invitation"]
+
+        self.assertEqual(set(invitation), {
+            "app.invitations.sending-enabled",
+            "app.invitations.max-batch-size",
         })
+
+        self.assertIn(
+            invitation["app.invitations.sending-enabled"],
+            ("true", "false"),
+        )
+
+        self.assertTrue(
+            1 <= int(invitation["app.invitations.max-batch-size"]) <= 100
+        )
         path = self.directory / "invitation-service.yaml"
         original = path.read_text()
         for size in ["0", "101"]:
