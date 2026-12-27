@@ -8,7 +8,122 @@ Keep protected snapshots and the provisioning credentials separately. Never expo
 an empty replacement disk with bootstrap disabled. Restore data and authentication
 before restoring cluster access.
 
-## Manual rollout in order
+## AKS capacity and scheduling
+
+The two Standard_DS2_v2 nodes each provide 1900m allocatable CPU and about
+5 GiB of allocatable memory. The subscription's four-vCPU DSv2 quota is fully
+allocated. Autoscaling cannot add a third node until quota increases. AKS
+system pods also consume allocatable resources. After a restart, etcd could
+not fit on a suitable node. Every service needs an initial etcd fetch, so
+temporarily scaling the four dev applications to zero freed room for recovery.
+
+The scheduler fits each pod's requests on a single eligible node, even when
+observed usage is low. Disk topology, per-node free memory and rolling-update
+surge capacity matter. CPU limits cap bursts through throttling. Exceeding a
+memory limit can cause an OOM kill. Lower CPU requests also reduce relative
+CPU shares under contention. These preliminary requests reflect observed usage.
+Review them after centralized monitoring and load testing, including cold starts,
+rollouts, throttling, memory peaks and messaging backlogs.
+
+| Workload | CPU / memory request per main container | Priority class | Value |
+|---|---|---|---:|
+| Shared etcd | 100m / 256Mi | eventflow-config | 10000 |
+| Production NATS | 50m / 128Mi | eventflow-prod-messaging | 5000 |
+| Production services | 75m / 512Mi | eventflow-prod | 1000 |
+| Development NATS | 50m / 128Mi | eventflow-dev-messaging | 100 |
+| Development services | 50m / 512Mi | Cluster default | 0 |
+| Envoy proxy in either environment | 50m / 128Mi | Unchanged | — |
+
+At desired replica counts, the listed containers request 1025m CPU and 6400Mi
+memory in total. Budget separately for sidecars, controllers, system pods,
+Jobs and temporary surge pods. Memory requests and all limits are unchanged.
+
+All four classes have `globalDefault: false` and `PreemptLowerPriority`.
+They are below Kubernetes system-critical priorities. Pending higher-priority
+pods can displace lower-priority pods, including unrelated default-priority
+workloads. Preemption cannot guarantee placement or reserve future capacity.
+Check that the cluster has no other global default that changes dev priority.
+Existing pods retain their priority until replaced.
+
+### Install the scheduling release once per cluster
+
+From the infrastructure root, use a cluster-authorized operator and the existing
+`eventflow-config` namespace. Confirm the target context and check for conflicting
+class ownership first. Keep this release independent of both environment releases.
+
+```bash
+helm upgrade --install eventflow-scheduling helm/scheduling -n eventflow-config --atomic --wait --timeout 5m
+kubectl get priorityclass eventflow-config eventflow-prod-messaging eventflow-prod eventflow-dev-messaging
+```
+
+Verify all four values above before any workload rollout. Keep the classes
+installed while current workloads or rollback revisions reference them.
+
+### Existing cluster upgrade order
+
+Use Helm 3 and a maintenance window. Check per-node headroom and volume placement
+before each step. During the transition, old production pods may still have
+priority zero. Avoid concurrent releases and keep the temporarily scaled-down dev
+services paused until their dependencies are ready. Stop if a rollout stalls.
+
+1. Install and verify the scheduling release above. Review current Helm overrides,
+   backups and bound PVCs for etcd and both NATS releases. Check that the supplied
+   values match the existing storage, TLS and authentication settings. Preserve
+   all PVCs, credentials and certificates.
+2. Upgrade the existing single-member etcd release. Expect a brief interruption
+   to configuration reads and watches. Keep **bootstrap=false** on this
+   initialized PVC for every upgrade. Skip the fresh-install procedure entirely.
+
+```bash
+helm upgrade etcd helm/etcd -n eventflow-config --reuse-values --set bootstrap=false --set-string priorityClassName=eventflow-config --atomic --wait --timeout 5m
+kubectl -n eventflow-config rollout status statefulset/etcd --timeout=5m
+kubectl -n eventflow-config exec etcd-0 -- etcdctl --endpoints=https://127.0.0.1:2379 --cacert=/tls/ca.crt --user=root auth status
+```
+
+   Confirm authentication remains enabled, the original disk is bound and a
+   service reader can fetch its existing prefix through the TLS Service before
+   restarting clients. If an upgrade fails, investigate placement and disk
+   attachment first. Use only a known initialized revision for recovery.
+
+3. Upgrade one NATS release at a time, starting in dev. Keep invitation sending
+   paused, resolve in-flight deliveries and verify JetStream backups first.
+   Each broker has one replica and will be temporarily unavailable. Use the
+   existing release name, namespace and pinned chart.
+
+```bash
+CHART=https://nats-io.github.io/k8s/helm/charts/
+helm upgrade nats nats --repo "$CHART" --version 1.3.9 -n eventflow --reuse-values -f platform/nats/values-dev.yaml --atomic --wait --timeout 5m
+kubectl -n eventflow rollout status statefulset/nats --timeout=5m
+```
+
+   Check the bound PVC, broker readiness, TLS authentication and persisted
+   streams and consumers. After dev verification and production approval, repeat
+   those checks around the production upgrade.
+
+```bash
+helm upgrade nats nats --repo "$CHART" --version 1.3.9 -n eventflow-prod --reuse-values -f platform/nats/values-prod.yaml --atomic --wait --timeout 5m
+kubectl -n eventflow-prod rollout status statefulset/nats --timeout=5m
+```
+
+4. Use the existing Gateway workflow for the custom proxy chart. A qualifying
+   main push deploys dev. Verify the proxy requests and readiness, then promote
+   the same inputs with the approved production dispatch. Leave the controller
+   and cert-manager installations unchanged.
+5. Roll out the service charts individually through their existing workflows
+   in User, Event, Guest, Invitation order. For each, validate on dev, deploy
+   from main, verify readiness and etcd access, then promote the verified image
+   and matching chart with production approval. Check per-node headroom before
+   restoring each dev replica. Verify one ready replica per dev service and
+   2/2/2/1 in production. Keep sending disabled.
+
+```bash
+# From infrastructure after the successful Gateway dev deployment
+gh workflow run gateway-ci-cd.yaml --ref main -f confirm_production=true
+# From each service repository after its successful dev deployment
+gh workflow run ci-cd.yaml --ref main -f confirm_production=true
+```
+
+## Manual rollout in order for a fresh installation
 
 Run the following yourself after reviewing the files. Use Bash, Java 21,
 Docker, GitHub CLI, Azure CLI, kubectl, Helm, Python 3, gettext (envsubst)
@@ -17,7 +132,7 @@ services and their dynamic ConfigMaps running until seeding is complete.
 
 ### 1. Publish the common parent and both starters
 
-In eventflow-common run the following. Push reviewed changes
+In eventflow-common, check whether the complete 0.1.1 release is already available. If it is, skip publication. Otherwise verify that the parent and both modules match the release version. Push reviewed changes
 to dev for validation and main for release. Use the existing branch workflow
 in each independent repository. Never include secret files in commits.
 
@@ -26,12 +141,12 @@ bash mvnw -B clean verify
 git push origin HEAD:dev
 # After validation and integration on main
 git push origin main
-gh workflow run ci-cd.yaml --ref main -f version=0.1.0
+gh workflow run ci-cd.yaml --ref main -f version=0.1.1
 gh run list --workflow ci-cd.yaml
 ```
 
-Wait for publication. All three consumers need read access to the eventflow-common
-parent POM and configuration-spring-boot-starter. Guest also needs access to
+Wait for publication. All four consumers need read access to the eventflow-common
+parent POM and configuration-spring-boot-starter. Guest and Invitation also need access to
 resilience-spring-boot-starter.
 If their GITHUB_TOKEN cannot download it, add the PACKAGES_READ_TOKEN secret
 (classic PAT with read:packages) and matching PACKAGES_USER Actions variable.
@@ -65,8 +180,12 @@ python3 platform/etcd/sync.py prod config/prod
 
 Create missing application namespaces first if necessary. Only create the
 configuration namespace once. Confirm the cluster before making changes.
+Install and verify the shared scheduling release using the instructions above
+before installing etcd, NATS or any service chart.
 
 ### 3. Provision TLS and accounts outside Git
+
+For an initialized cluster missing Invitation Service, follow `eventflow-invitation-service/RUNBOOK.md` steps 2 and 4 for that reader. Skip fresh provisioning and bootstrap on existing storage.
 
 Prefer a managed private CA. The following is a one-time example for a fresh
 installation. Use a protected directory outside all repositories, never reuse
@@ -86,7 +205,7 @@ printf '%s\n' 'subjectAltName=DNS:etcd.eventflow-config.svc.cluster.local,IP:127
   'extendedKeyUsage=serverAuth' > "$D/server.ext"
 openssl x509 -req -in "$D/tls.csr" -CA "$D/ca.crt" -CAkey "$D/ca.key" \
   -CAcreateserial -days 365 -extfile "$D/server.ext" -out "$D/tls.crt"
-for account in root {sync,user,event,guest}-{dev,prod}; do
+for account in root {sync,user,event,guest,invitation}-{dev,prod}; do
   openssl rand -hex 32 | tr -d '\n' > "$D/$account"
 done
 kubectl -n eventflow-config create secret generic etcd-server \
@@ -97,7 +216,7 @@ for env in dev prod; do
   if [[ "$env" == prod ]]; then ns=eventflow-prod; fi
   kubectl -n "$ns" create secret generic "etcd-sync-$env" \
     --from-file=password="$D/sync-$env" --from-file="$D/ca.crt"
-  for svc in user event guest; do
+  for svc in user event guest invitation; do
     kubectl -n "$ns" create secret generic "$svc-etcd" \
       --from-literal=username="$svc-$env" --from-file=password="$D/$svc-$env" \
       --from-file="$D/ca.crt"
@@ -112,7 +231,7 @@ renewal before expiry and restart clients when changing their mounted trust or c
 ### 4. Install and secure the platform
 
 Use the default loopback-only mode for a **new PVC**. The bootstrap script
-creates root, six read-only prefix roles and two environment-specific read/write
+creates root, eight read-only prefix roles and two environment-specific read/write
 roles. Sync needs reads for revision comparisons. Roles enforce isolation even
 if a client requests another prefix. The script runs once. If interrupted,
 inspect existing users and roles locally and complete missing steps before
@@ -140,7 +259,7 @@ kubectl -n eventflow-config get sts,pvc,svc
 Review the two sets of mappings against any live overrides. The Git baseline
 enables registration and event creation, allows 50 events per organizer and
 500 guests per event, enables CSV import with 200 rows and 1048576 bytes,
-and uses default and maximum page sizes of 20 and 100.
+and uses default and maximum page sizes of 20 and 100. Invitation sending is disabled with a maximum batch size of 50.
 
 Push reviewed infrastructure changes to dev and then main. The first main push
 that includes Gateway workflow changes will also validate and deploy Gateway.
@@ -176,11 +295,11 @@ kubectl -n eventflow-config exec -it etcd-0 -- etcdctl \
   get /eventflow/dev/user/ --prefix
 ```
 
-### 6. Verify and roll out the three consumers
+### 6. Verify and roll out the four consumers
 
 Use each service README for local PostgreSQL and JWT prerequisites. From each
 repository run the following with PACKAGES_USER and PACKAGES_TOKEN supplied
-securely. User uses ci-cd.yaml.yml and Event and Guest use ci-cd.yaml.
+securely. All four services use `.github/workflows/ci-cd.yaml`. Follow the Invitation Service runbook for its database, NATS, RSVP and Resend prerequisites. Reuse the `invitation-etcd` Secret from step 3 and the reader from step 4.
 
 ```bash
 ./mvnw -s .mvn/github.xml clean verify
@@ -195,10 +314,8 @@ git push origin HEAD:dev
 git push origin main
 kubectl -n eventflow get pods
 # After successful dev deployment and runtime checks
-workflow=ci-cd.yaml
-if [[ -f .github/workflows/ci-cd.yaml.yml ]]; then workflow=ci-cd.yaml.yml; fi
-gh workflow run "$workflow" --ref main -f confirm_production=true
-gh run list --workflow "$workflow"
+gh workflow run ci-cd.yaml --ref main -f confirm_production=true
+gh run list --workflow ci-cd.yaml
 kubectl -n eventflow-prod get pods
 ```
 
@@ -211,7 +328,7 @@ until old pods are gone. After the rollback window, remove it only if unused.
 Use flat YAML with one double-quoted boolean or decimal per line. A mapping
 such as `app.registration.enabled: "false"` in config/dev/user-service.yaml
 sets /eventflow/dev/user/app.registration.enabled. The other prefixes use
-/eventflow/{dev,prod}/{event,guest,invitation}/. Invitation is reserved only.
+/eventflow/{dev,prod}/{event,guest,invitation}/.
 All known keys are mandatory in Git. For retirement first roll out compatible
 readers, remove the key from both files and SCHEMA, and explicitly add the
 exact relative key to RETIRED for that service. Unknown stored keys are left

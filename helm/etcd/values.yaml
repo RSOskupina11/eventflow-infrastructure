@@ -1,5 +1,6 @@
 # Keep client traffic on loopback until authentication has been enabled.
 bootstrap: true
+priorityClassName: eventflow-config
 storageClass: managed-csi
 size: 4Gi
 resources:

@@ -1,0 +1,35 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: eventflow-config
+value: 10000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Protect shared etcd so services can fetch configuration at startup."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: eventflow-prod-messaging
+value: 5000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Keep production JetStream available ahead of application pods."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: eventflow-prod
+value: 1000
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Schedule production microservices ahead of development workloads."
+---
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: eventflow-dev-messaging
+value: 100
+globalDefault: false
+preemptionPolicy: PreemptLowerPriority
+description: "Schedule development JetStream ahead of development microservices."

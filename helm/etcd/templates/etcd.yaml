@@ -21,6 +21,9 @@ spec:
     metadata:
       labels: { app: eventflow-etcd }
     spec:
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
