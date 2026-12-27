@@ -6,6 +6,8 @@
   (dict "name" "user-public-rate-limit" "route" "user-public-route" "enabled" true "requests" .Values.rateLimit.authentication)
   (dict "name" "user-protected-rate-limit" "route" "user-protected-route" "enabled" true "requests" .Values.rateLimit.profile)
   (dict "name" "event-rate-limit" "route" "event-route" "enabled" .Values.routes.event.enabled "requests" .Values.rateLimit.events)
+  (dict "name" "invitation-rate-limit" "route" "invitation-route" "enabled" .Values.routes.invitation.enabled "requests" .Values.rateLimit.invitations)
+  (dict "name" "rsvp-rate-limit" "route" "rsvp-route" "enabled" .Values.routes.invitation.enabled "requests" .Values.rateLimit.rsvp)
   (dict "name" "guest-rate-limit" "route" "guest-route" "enabled" .Values.routes.guest.enabled "requests" .Values.rateLimit.guests)
 }}
 

@@ -17,6 +17,9 @@ jwt:
   jwksUri: ""
 
 routes:
+  invitation:
+    enabled: false
+
   event:
     enabled: false
 
@@ -29,6 +32,8 @@ rateLimit:
   profile: 120
   events: 120
   guests: 120
+  invitations: 30
+  rsvp: 15
 
 tls:
   enabled: false

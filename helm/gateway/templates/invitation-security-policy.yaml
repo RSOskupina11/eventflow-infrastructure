@@ -1,0 +1,43 @@
+{{- if .Values.routes.invitation.enabled }}
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: invitation-authorization
+  namespace: {{ .Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: invitation-route
+  jwt:
+    providers:
+      - name: eventflow
+        issuer: {{ .Values.jwt.issuer | quote }}
+        audiences:
+          - {{ .Values.jwt.audience | quote }}
+        remoteJWKS:
+          uri: {{ .Values.jwt.jwksUri | quote }}
+        extractFrom:
+          headers:
+            - name: Authorization
+              valuePrefix: "Bearer "
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: invitations-read
+        action: Allow
+        operation:
+          methods: [GET]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["events:read", "guests:read"]
+      - name: invitations-write
+        action: Allow
+        operation:
+          methods: [POST]
+        principal:
+          jwt:
+            provider: eventflow
+            scopes: ["events:read", "events:write", "guests:read"]
+{{- end }}
