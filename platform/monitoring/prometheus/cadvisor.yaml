@@ -1,0 +1,23 @@
+# Optional overlay. Direct kubelet HTTPS only after AKS checks in RUNBOOK.
+scrapeConfigs:
+  cadvisor:
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    scrape_interval: 60s
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_node_name], target_label: node }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'container_cpu_usage_seconds_total|container_memory_working_set_bytes'
+      - source_labels: [id, namespace]
+        action: keep
+        regex: '/;|.*;(eventflow|eventflow-prod|eventflow-config|envoy-gateway-system|eventflow-monitoring)'
+      - { source_labels: [namespace], regex: eventflow, target_label: environment, replacement: dev }
+      - { source_labels: [namespace], regex: eventflow-prod, target_label: environment, replacement: prod }

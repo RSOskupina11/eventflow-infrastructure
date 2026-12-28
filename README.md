@@ -371,3 +371,13 @@ kubectl -n eventflow logs deployment/user-service --since=2m
 kubectl -n eventflow-config scale statefulset/etcd --replicas=1
 kubectl -n eventflow-config rollout status statefulset/etcd --timeout=5m
 ```
+
+## Centralized monitoring
+
+[Monitoring](platform/monitoring/README.md) shares one Prometheus and Grafana
+in `eventflow-monitoring` across dev and production. Prometheus discovers
+application pods over mutual TLS and collects Kubernetes, gateway and etcd
+metrics. NATS exporters and cAdvisor are optional. Grafana connects to
+Prometheus over mutual TLS. Grafana uses versioned dashboards and local port forwarding.
+Follow the [manual runbook](platform/monitoring/RUNBOOK.md) **before merging
+service changes** to prepare certificate Secrets. Monitoring has no deployment workflow.

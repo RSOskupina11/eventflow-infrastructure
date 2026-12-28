@@ -1,0 +1,565 @@
+{
+  "uid": "ef-nats",
+  "title": "NATS JetStream",
+  "tags": [
+    "EventFlow"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "dev,prod",
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "dev",
+            "value": "dev",
+            "selected": false
+          },
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": "dev|prod",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "NATS exporter scrape",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Connected clients",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "nats_varz_connections{environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Broker messages",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(nats_varz_in_msgs{environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{environment}} · in",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(nats_varz_out_msgs{environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{environment}} · out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Network throughput",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(nats_varz_in_bytes{environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{environment}} · in",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "rate(nats_varz_out_bytes{environment=~\"$environment\"}[5m])",
+          "legendFormat": "{{environment}} · out",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Stream messages",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_stream_total_messages\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{stream_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Stream data",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_stream_total_bytes\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{stream_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Consumer pending",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_consumer_num_pending\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{stream_name}} · {{consumer_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Awaiting acknowledgement",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_consumer_num_ack_pending\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{stream_name}} · {{consumer_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Redelivered messages (current)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_consumer_num_redelivered\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · {{stream_name}} · {{consumer_name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Message bytes vs configured storage · proxy only",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"(nats_)?jetstream_server_total_message_bytes\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · total_message_bytes",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "{__name__=~\"(nats_)?jetstream_server_max_storage\",job=\"nats\",environment=~\"$environment\"}",
+          "legendFormat": "{{environment}} · max_storage",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

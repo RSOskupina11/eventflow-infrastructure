@@ -1,0 +1,1006 @@
+{
+  "uid": "ef-kubernetes",
+  "title": "Kubernetes",
+  "tags": [
+    "EventFlow"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "dev,prod",
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "dev",
+            "value": "dev",
+            "selected": false
+          },
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": "dev|prod",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(kube_node_status_condition,node)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(kube_pod_info{environment=~\"$environment\",node=~\"$node\"},pod)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Ready nodes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_node_status_condition{node=~\"$node\",condition=\"Ready\",status=\"true\"}",
+          "legendFormat": "{{node}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Active pressure conditions",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_node_status_condition{node=~\"$node\",condition=~\".*Pressure\",status=\"true\"} == 1",
+          "legendFormat": "{{node}} · {{condition}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Node CPU · optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(node)(rate(container_cpu_usage_seconds_total{id=\"/\",node=~\"$node\",job=\"cadvisor\"}[5m])) / on(node) kube_node_status_capacity{resource=\"cpu\"}",
+          "legendFormat": "{{node}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.75,
+                "color": "orange"
+              },
+              {
+                "value": 0.9,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Node working set · optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by(node)(container_memory_working_set_bytes{id=\"/\",node=~\"$node\",job=\"cadvisor\"}) / on(node) kube_node_status_capacity{resource=\"memory\"}",
+          "legendFormat": "{{node}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.75,
+                "color": "orange"
+              },
+              {
+                "value": 0.9,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "cpu · all scheduled container requests vs allocatable",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(node)(kube_pod_container_resource_requests{node=~\"$node\",node!=\"\",resource=\"cpu\"}) / on(node) kube_node_status_allocatable{resource=\"cpu\"}",
+          "legendFormat": "{{node}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.75,
+                "color": "orange"
+              },
+              {
+                "value": 0.9,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "memory · all scheduled container requests vs allocatable",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(node)(kube_pod_container_resource_requests{node=~\"$node\",node!=\"\",resource=\"memory\"}) / on(node) kube_node_status_allocatable{resource=\"memory\"}",
+          "legendFormat": "{{node}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.75,
+                "color": "orange"
+              },
+              {
+                "value": 0.9,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "cpu per pod · usage optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",container!=\"\",container!=\"POD\"}[5m]))",
+          "legendFormat": "{{namespace}} · {{pod}} used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_requests{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",resource=\"cpu\"})",
+          "legendFormat": "{{namespace}} · {{pod}} requests",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_limits{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",resource=\"cpu\"})",
+          "legendFormat": "{{namespace}} · {{pod}} limits",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cores",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "memory per pod · usage optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(namespace,pod)(container_memory_working_set_bytes{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",container!=\"\",container!=\"POD\"})",
+          "legendFormat": "{{namespace}} · {{pod}} used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_requests{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",resource=\"memory\"})",
+          "legendFormat": "{{namespace}} · {{pod}} requests",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_limits{environment=~\"$environment\",pod=~\"$pod\",node=~\"$node\",resource=\"memory\"})",
+          "legendFormat": "{{namespace}} · {{pod}} limits",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Pod readiness",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_pod_status_ready{environment=~\"$environment\",pod=~\"$pod\",condition=\"true\"}",
+          "legendFormat": "{{environment}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 1,
+                "color": "green"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Pending pods",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_pod_status_phase{environment=~\"$environment\",pod=~\"$pod\",phase=\"Pending\"} == 1",
+          "legendFormat": "{{environment}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Deployment replicas",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_deployment_status_replicas_ready{environment=~\"$environment\"}",
+          "legendFormat": "{{namespace}} · {{deployment}} ready",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "kube_deployment_spec_replicas{environment=~\"$environment\"}",
+          "legendFormat": "{{namespace}} · {{deployment}} desired",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Available replicas",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_deployment_status_replicas_available{environment=~\"$environment\"}",
+          "legendFormat": "{{namespace}} · {{deployment}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Container restarts · 1h",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{environment=~\"$environment\"}[1h]))",
+          "legendFormat": "{{namespace}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Last termination was OOM",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_pod_container_status_last_terminated_reason{environment=~\"$environment\",pod=~\"$pod\",reason=\"OOMKilled\"} == 1",
+          "legendFormat": "{{environment}} · {{pod}} · {{container}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "StatefulSets · cluster",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_statefulset_status_replicas_ready",
+          "legendFormat": "{{namespace}} · {{statefulset}} status_replicas_ready",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "kube_statefulset_replicas",
+          "legendFormat": "{{namespace}} · {{statefulset}} replicas",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "PVC phase · cluster",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 56,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "kube_persistentvolumeclaim_status_phase == 1",
+          "legendFormat": "{{namespace}} · {{persistentvolumeclaim}} · {{phase}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

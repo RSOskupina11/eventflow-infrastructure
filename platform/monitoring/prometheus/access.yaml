@@ -1,0 +1,57 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: eventflow-pod-discovery }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: eventflow-pod-discovery, namespace: eventflow }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: eventflow-pod-discovery }
+subjects:
+  - { kind: ServiceAccount, name: eventflow-prometheus, namespace: eventflow-monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: eventflow-pod-discovery, namespace: eventflow-prod }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: eventflow-pod-discovery }
+subjects:
+  - { kind: ServiceAccount, name: eventflow-prometheus, namespace: eventflow-monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: eventflow-pod-discovery, namespace: eventflow-config }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: eventflow-pod-discovery }
+subjects:
+  - { kind: ServiceAccount, name: eventflow-prometheus, namespace: eventflow-monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: eventflow-pod-discovery, namespace: envoy-gateway-system }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: eventflow-pod-discovery }
+subjects:
+  - { kind: ServiceAccount, name: eventflow-prometheus, namespace: eventflow-monitoring }
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: eventflow-state, namespace: eventflow-monitoring }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: { name: eventflow-state }
+rules:
+  - apiGroups: [""]
+    resources: [pods, nodes, persistentvolumeclaims]
+    verbs: [list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: { name: eventflow-state }
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: eventflow-state }
+subjects:
+  - { kind: ServiceAccount, name: eventflow-state, namespace: eventflow-monitoring }

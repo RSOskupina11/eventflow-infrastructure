@@ -1,0 +1,812 @@
+{
+  "uid": "ef-jvm",
+  "title": "Kubernetes and JVM Resources",
+  "tags": [
+    "EventFlow",
+    "RSO demo"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "dev,prod",
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "dev",
+            "value": "dev",
+            "selected": false
+          },
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": "dev|prod",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\"},service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\",service=~\"$service\"},pod)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Process CPU",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "process_cpu_usage{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 0.75,
+                "color": "orange"
+              },
+              {
+                "value": 0.9,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Memory · used",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(environment,service,pod,area)(jvm_memory_used_bytes{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"} >= 0)",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{area}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HikariCP connections",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_active{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{pool}} active",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "hikaricp_connections_idle{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{pool}} idle",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "hikaricp_connections_pending{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{pool}} pending",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "hikaricp_connections_max{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{pool}} max",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HikariCP active / maximum",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "hikaricp_connections_active{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"} / hikaricp_connections_max{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{pod}} · {{pool}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Live threads",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "jvm_threads_live_threads{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "GC pause time per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(environment,service,pod)(rate(jvm_gc_pause_seconds_sum{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Memory · max",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(environment,service,pod,area)(jvm_memory_max_bytes{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"} >= 0)",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{area}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "GC pauses",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(environment,service,pod)(rate(jvm_gc_pause_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Pod ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(kube_pod_status_ready{environment=~\"$environment\",pod=~\"$pod\",condition=\"true\"}) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Container restarts · 1h",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by(namespace,pod)(increase(kube_pod_container_status_restarts_total{environment=~\"$environment\",pod=~\"$pod\"}[1h]))) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Pod CPU and limit · usage optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by(namespace,pod)(rate(container_cpu_usage_seconds_total{job=\"cadvisor\",environment=~\"$environment\",pod=~\"$pod\",container!=\"\",container!=\"POD\"}[5m]))) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}} used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_limits{environment=~\"$environment\",pod=~\"$pod\",resource=\"cpu\"}) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}} limit",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "cores",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Pod working set and limit · usage optional",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 40,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by(namespace,pod)(container_memory_working_set_bytes{job=\"cadvisor\",environment=~\"$environment\",pod=~\"$pod\",container!=\"\",container!=\"POD\"})) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}} used",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum by(namespace,pod)(kube_pod_container_resource_limits{environment=~\"$environment\",pod=~\"$pod\",resource=\"memory\"}) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}} limit",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Time to ready",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "application_ready_time_seconds{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Containers last terminated by OOM",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by(namespace,pod)(kube_pod_container_status_last_terminated_reason{environment=~\"$environment\",pod=~\"$pod\",reason=\"OOMKilled\"} == 1)) and on(namespace,pod) up{job=\"applications\",environment=~\"$environment\",pod=~\"$pod\",service=~\"$service\"}",
+          "legendFormat": "{{namespace}} · {{pod}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

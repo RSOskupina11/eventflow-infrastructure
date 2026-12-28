@@ -1,0 +1,559 @@
+{
+  "uid": "ef-microservices",
+  "title": "Application Performance",
+  "tags": [
+    "EventFlow",
+    "RSO demo"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "dev,prod",
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "dev",
+            "value": "dev",
+            "selected": false
+          },
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": "dev|prod",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\"},service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\",service=~\"$service\"},pod)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "API requests",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Response status",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (environment,service,status)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}} · {{status}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "API server errors",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\",status=~\"5..\"}[5m]))) or (0 * (sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m]))))",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "5xx share of all API requests",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "((sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\",status=~\"5..\"}[5m]))) or (0 * (sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m]))))) / (sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m])) > 0)",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "API latency · p95",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (environment,service,le)(rate(http_server_requests_seconds_bucket{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m])))",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "API latency · p99",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.99, sum by (environment,service,le)(rate(http_server_requests_seconds_bucket{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m])))",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Mean response time",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (environment,service)(rate(http_server_requests_seconds_sum{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m])) / sum by (environment,service)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/api/.*\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Hourly error budget used · service-wide",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "eventflow:api_budget_consumed:ratio1h{environment=~\"$environment\",service=~\"$service\"}",
+          "legendFormat": "{{environment}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Requests by route · API and internal",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (environment,service,method,uri)(rate(http_server_requests_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/(api|internal)/.*\"}[5m]))",
+          "legendFormat": "{{environment}} · {{service}} · {{method}} {{uri}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "P95 by route · API and internal",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (environment,service,method,uri,le)(rate(http_server_requests_seconds_bucket{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",uri=~\"/(api|internal)/.*\"}[5m])))",
+          "legendFormat": "{{environment}} · {{service}} · {{method}} {{uri}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

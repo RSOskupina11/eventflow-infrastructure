@@ -1,0 +1,253 @@
+rbac:
+  create: false
+serviceAccounts:
+  server:
+    name: eventflow-prometheus
+alertmanager: { enabled: false }
+prometheus-node-exporter: { enabled: false }
+prometheus-pushgateway: { enabled: false }
+kube-state-metrics:
+  enabled: true
+  fullnameOverride: eventflow-state
+  replicas: 1
+  rbac: { create: false }
+  serviceAccount: { create: false, name: eventflow-state }
+  collectors: [deployments, pods, statefulsets, persistentvolumeclaims, nodes]
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { cpu: 200m, memory: 192Mi }
+configmapReload:
+  prometheus:
+    enabled: false
+server:
+  # mTLS applies to every web path. Keep lifecycle and admin endpoints disabled.
+  extraFlags: [config.auto-reload]
+  extraArgs:
+    web.config.file: /etc/config/web.yml
+  tcpSocketProbeEnabled: true
+  replicaCount: 1
+  service: { type: ClusterIP, servicePort: 443 }
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { cpu: "1", memory: 1280Mi }
+  persistentVolume:
+    enabled: true
+    storageClass: managed-csi
+    size: 4Gi
+  retention: 3d
+  retentionSize: 2GB
+  global:
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    evaluation_interval: 30s
+  extraSecretMounts:
+    - name: prometheus-web
+      mountPath: /etc/web-tls
+      secretName: prometheus-web
+      readOnly: true
+    - name: metrics-client
+      mountPath: /etc/metrics
+      secretName: eventflow-metrics-client
+      readOnly: true
+
+scrapeConfigs:
+  # Default localhost HTTP self-scrape cannot authenticate to the HTTPS listener.
+  prometheus: { enabled: false }
+  kubernetes-api-servers: { enabled: false }
+  kubernetes-nodes: { enabled: false }
+  kubernetes-nodes-cadvisor: { enabled: false }
+  kubernetes-service-endpoints: { enabled: false }
+  kubernetes-service-endpoints-slow: { enabled: false }
+  prometheus-pushgateway: { enabled: false }
+  kubernetes-services: { enabled: false }
+  kubernetes-pods: { enabled: false }
+  kubernetes-pods-slow: { enabled: false }
+
+  state:
+    scrape_interval: 60s
+    static_configs:
+      - targets: ['eventflow-state:8080']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'kube_(deployment_(spec_replicas|status_replicas_(available|ready))|statefulset_(replicas|status_replicas_ready)|persistentvolumeclaim_(status_phase|resource_requests_storage_bytes)|node_status_(condition|allocatable|capacity)|pod_(info|status_(phase|ready|unschedulable)|container_(resource_(requests|limits)|status_(restarts_total|last_terminated_reason|waiting_reason))))'
+      - { source_labels: [namespace], regex: eventflow, target_label: environment, replacement: dev }
+      - { source_labels: [namespace], regex: eventflow-prod, target_label: environment, replacement: prod }
+
+  applications:
+    scheme: https
+    metrics_path: /actuator/prometheus
+    tls_config:
+      server_name: metrics.eventflow.internal
+      ca_file: /etc/metrics/ca.crt
+      cert_file: /etc/metrics/tls.crt
+      key_file: /etc/metrics/tls.key
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [eventflow, eventflow-prod]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'user-service;user-service;management;8082|event-service;event-service;management;9443|guest-service;guest-service;management;9443|invitation-service;invitation-service;management;9443'
+        action: keep
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { target_label: service, source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name] }
+      - { source_labels: [__meta_kubernetes_namespace], regex: eventflow, target_label: environment, replacement: dev }
+      - { source_labels: [__meta_kubernetes_namespace], regex: eventflow-prod, target_label: environment, replacement: prod }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'http_server_requests_seconds_(count|sum|bucket|max)|jvm_(memory_.*|threads_.*|gc_pause_seconds_.*)|process_(cpu_usage|uptime_seconds)|hikaricp_connections.*|application_(started|ready)_time_seconds|resilience4j_(bulkhead|retry|circuitbreaker)_.*|invitations_(outbox_pending|queued_total|outcomes_total|worker_errors_total)'
+      # Empty URI keeps non-HTTP meters. Only literal MVC templates are accepted.
+      - source_labels: [uri]
+        action: keep
+        regex: '|UNKNOWN|NOT_FOUND|REDIRECTION|root|/|/\.well-known/jwks\.json|/(livez|readyz)|/actuator/(health(/(readiness|liveness))?|info|prometheus)|/internal/events/\{eventId\}/ownership|/api/(auth/(login|register)|users/me|invitations/rsvp/(preview|respond)|events(/\{eventId\}(/(cancel|guests(/(import|stats|\{guestId\}))?|invitations(/\{invitationId\})?))?)?)'
+
+  etcd:
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [eventflow-config]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - source_labels: [__meta_kubernetes_pod_label_app, __meta_kubernetes_pod_container_port_number]
+        regex: 'eventflow-etcd;2381'
+        action: keep
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { target_label: service, replacement: etcd }
+      - { target_label: environment, replacement: shared }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'etcd_(server_(has_leader|quota_backend_bytes|proposals_(committed|failed)_total)|mvcc_db_total_size_in_bytes|disk_(wal_fsync|backend_commit)_duration_seconds_bucket)|grpc_server_handled_total'
+
+  nats:
+    scrape_interval: 60s
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [eventflow, eventflow-prod]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance, __meta_kubernetes_pod_container_name, __meta_kubernetes_pod_container_port_number]
+        regex: 'nats;prom-exporter;7777'
+        action: keep
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { target_label: service, replacement: nats }
+      - { source_labels: [__meta_kubernetes_namespace], regex: eventflow, target_label: environment, replacement: dev }
+      - { source_labels: [__meta_kubernetes_namespace], regex: eventflow-prod, target_label: environment, replacement: prod }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'nats_varz_(connections|in_msgs|out_msgs|in_bytes|out_bytes|uptime)|((nats_)?jetstream_(server_(total_message_bytes|max_storage)|stream_total_(messages|bytes)|consumer_num_(pending|ack_pending|redelivered)))'
+
+  gateway-controller:
+    scrape_interval: 60s
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [envoy-gateway-system]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - source_labels: [__meta_kubernetes_pod_label_control_plane, __meta_kubernetes_pod_container_port_number]
+        regex: 'envoy-gateway;19001'
+        action: keep
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { target_label: service, replacement: envoy-gateway }
+      - { target_label: environment, replacement: shared }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'process_(cpu_seconds_total|resident_memory_bytes)|go_goroutines|controller_runtime_reconcile_(total|errors_total)'
+
+  gateway:
+    metrics_path: /stats/prometheus
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: [envoy-gateway-system]
+    relabel_configs:
+      - { source_labels: [__meta_kubernetes_pod_phase], regex: Running, action: keep }
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_label_app_kubernetes_io_component, __meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_name, __meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_namespace, __meta_kubernetes_pod_container_port_number]
+        regex: 'envoy;proxy;eventflow-gateway;eventflow(-prod)?;19001'
+        action: keep
+      - { source_labels: [__meta_kubernetes_namespace], target_label: namespace }
+      - { source_labels: [__meta_kubernetes_pod_name], target_label: pod }
+      - { target_label: service, replacement: envoy }
+      - { source_labels: [__meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_namespace], regex: eventflow, target_label: environment, replacement: dev }
+      - { source_labels: [__meta_kubernetes_pod_label_gateway_envoyproxy_io_owning_gateway_namespace], regex: eventflow-prod, target_label: environment, replacement: prod }
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        action: keep
+        regex: 'envoy_(http_(downstream_rq(_(xx|[1-5]xx|total|time_bucket))?|local_rate_limit_rate_limited|jwt_authn_denied)|cluster_(upstream_cx_connect_fail|upstream_rq_(timeout|5xx)|membership_healthy))'
+
+serverFiles:
+  web.yml:
+    tls_server_config:
+      cert_file: /etc/web-tls/tls.crt
+      key_file: /etc/web-tls/tls.key
+      client_auth_type: RequireAndVerifyClientCert
+      client_ca_file: /etc/web-tls/ca.crt
+      client_allowed_sans: [grafana.eventflow-monitoring.svc]
+  alerting_rules.yml:
+    groups:
+      - name: eventflow
+        rules:
+          - alert: ApplicationScrapeDown
+            expr: 'up{job="applications"} == 0'
+            for: 5m
+            labels: { severity: warning }
+          - alert: ApplicationTargetsMissing
+            expr: >-
+              kube_deployment_spec_replicas{environment=~"dev|prod",deployment=~"(user|event|guest|invitation)-service"}
+              > on(namespace,deployment)
+              (count by(namespace,deployment)(label_replace(up{job="applications"}, "deployment", "$1", "service", "(.+)"))
+              or on(namespace,deployment) (0 * kube_deployment_spec_replicas{environment=~"dev|prod"}))
+            for: 5m
+            labels: { severity: warning }
+          - alert: ProductionReplicasUnavailable
+            expr: 'kube_deployment_status_replicas_available{environment="prod"} < kube_deployment_spec_replicas{environment="prod"}'
+            for: 10m
+            labels: { severity: warning }
+          - alert: RepeatedContainerRestarts
+            expr: 'increase(kube_pod_container_status_restarts_total{environment=~"dev|prod"}[15m]) >= 3'
+            for: 3m
+            labels: { severity: warning }
+          - alert: EtcdUnavailable
+            expr: '(up{job="etcd"} == 0) or absent(up{job="etcd",environment="shared"}) or (etcd_server_has_leader == 0)'
+            for: 3m
+            labels: { severity: warning }
+          - alert: StateCollectorUnavailable
+            expr: 'up{job="state"} == 0'
+            for: 5m
+            labels: { severity: warning }
+
+      - name: api-availability
+        interval: 1m
+        rules:
+          - record: eventflow:api_eligible:increase1h
+            expr: >-
+              sum by (environment,service) (increase(http_server_requests_seconds_count{
+                job="applications",uri=~"/api/.*",status=~"[235].."}[1h]))
+          - record: eventflow:api_failures:increase1h
+            expr: >-
+              sum by (environment,service) (increase(http_server_requests_seconds_count{
+                job="applications",uri=~"/api/.*",status=~"5.."}[1h]))
+              or (0 * eventflow:api_eligible:increase1h)
+          - record: eventflow:api_budget_consumed:ratio1h
+            expr: >-
+              eventflow:api_failures:increase1h
+              / (0.01 * (eventflow:api_eligible:increase1h > 0))
+          - alert: ApiAvailabilityBudgetExceeded
+            expr: >-
+              (eventflow:api_budget_consumed:ratio1h > 1)
+              and (eventflow:api_eligible:increase1h >= 100)
+            for: 5m
+            labels: { severity: warning }
+            annotations:
+              summary: "HTTP 5xx responses consumed more than the hourly 1% API error budget"

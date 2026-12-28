@@ -1,0 +1,61 @@
+replicas: 1
+rbac:
+  create: false
+automountServiceAccountToken: false
+testFramework:
+  enabled: false
+service:
+  type: ClusterIP
+  port: 80
+persistence:
+  enabled: false
+resources:
+  requests: { cpu: 50m, memory: 256Mi }
+  limits: { cpu: 500m, memory: 512Mi }
+admin:
+  existingSecret: grafana-admin
+  userKey: admin-user
+  passwordKey: admin-password
+grafana.ini:
+  auth.anonymous:
+    enabled: false
+  users:
+    allow_sign_up: false
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+# Grafana expands the PEM values at provisioning time, outside Helm.
+envFromSecret: grafana-prometheus-tls
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: EventFlow Prometheus
+        uid: eventflow-prom
+        type: prometheus
+        access: proxy
+        url: https://prometheus-server:443
+        isDefault: true
+        editable: false
+        jsonData:
+          timeInterval: 30s
+          tlsAuth: true
+          tlsAuthWithCACert: true
+        secureJsonData:
+          tlsCACert: $PROM_CA
+          tlsClientCert: $PROM_CERT
+          tlsClientKey: $PROM_KEY
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: eventflow
+        folder: EventFlow
+        type: file
+        allowUiUpdates: false
+        disableDeletion: false
+        updateIntervalSeconds: 60
+        options:
+          path: /var/lib/grafana/dashboards/eventflow
+dashboardsConfigMaps:
+  eventflow: eventflow-dashboards

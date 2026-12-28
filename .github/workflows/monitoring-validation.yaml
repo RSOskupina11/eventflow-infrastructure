@@ -1,0 +1,45 @@
+name: Monitoring validation
+on:
+  pull_request:
+    paths:
+      - platform/monitoring/**
+      - .github/workflows/monitoring-validation.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: platform/monitoring
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check dashboard UIDs and data sources
+        run: |
+          set -euo pipefail
+          jq -se '
+            length >= 9 and
+            (map(.uid) | unique | length) == length and
+            all(.[]; (.uid | startswith("ef-")) and (.panels | length > 0) and
+              all(.panels[]; .datasource.uid == "eventflow-prom" and
+                all(.targets[]; (.expr | length) > 0)))
+          ' grafana/dashboards/*.json
+      - name: Lint and render standalone charts
+        run: |
+          set -euo pipefail
+          for name in prometheus grafana; do
+            helm pull "$name" --repo "https://$name-community.github.io/helm-charts" \
+              --version "$(cat "$name/version.txt")" --untar --untardir "$RUNNER_TEMP"
+            helm lint "$RUNNER_TEMP/$name" -f "$name/values.yaml"
+            helm template "$name" "$RUNNER_TEMP/$name" -n eventflow-monitoring \
+              -f "$name/values.yaml" > "$RUNNER_TEMP/$name.yaml"
+          done
+          helm template prometheus "$RUNNER_TEMP/prometheus" -n eventflow-monitoring \
+            -f prometheus/values.yaml -f prometheus/cadvisor.yaml > "$RUNNER_TEMP/optional.yaml"

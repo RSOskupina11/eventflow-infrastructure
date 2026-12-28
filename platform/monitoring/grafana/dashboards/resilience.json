@@ -1,0 +1,397 @@
+{
+  "uid": "ef-resilience",
+  "title": "Resilience",
+  "tags": [
+    "EventFlow"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-3h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "editable": false,
+  "templating": {
+    "list": [
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "custom",
+        "query": "dev,prod",
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "dev",
+            "value": "dev",
+            "selected": false
+          },
+          {
+            "text": "prod",
+            "value": "prod",
+            "selected": false
+          }
+        ],
+        "includeAll": true,
+        "allValue": "dev|prod",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "service",
+        "label": "Service",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\"},service)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "pod",
+        "label": "Pod",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values(up{job=\"applications\",environment=~\"$environment\",service=~\"$service\"},pod)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "instance",
+        "label": "Resilience instance",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "eventflow-prom"
+        },
+        "refresh": 1,
+        "query": "label_values({__name__=~\"resilience4j_.*\",job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\"},name)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Active breaker states",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "resilience4j_circuitbreaker_state{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"} == 1",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}} · {{state}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Breaker calls by outcome",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(resilience4j_circuitbreaker_calls_seconds_count{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"}[5m])",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}} · {{kind}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Breaker failure rate",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "resilience4j_circuitbreaker_failure_rate{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"} >= 0",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Calls refused by breaker",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(resilience4j_circuitbreaker_not_permitted_calls_total{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"}[5m])",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Retry outcomes · cumulative",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{__name__=~\"resilience4j_retry_calls(_total)?\",job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}} · {{kind}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Concurrent call slots",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "eventflow-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "resilience4j_bulkhead_available_concurrent_calls{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}} · available",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "resilience4j_bulkhead_max_allowed_concurrent_calls{job=\"applications\",environment=~\"$environment\",service=~\"$service\",pod=~\"$pod\",name=~\"$instance\"}",
+          "legendFormat": "{{environment}} · {{service}} · {{pod}} · {{name}} · max_allowed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "eventflow-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
